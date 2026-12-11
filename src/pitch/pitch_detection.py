@@ -2,24 +2,40 @@
 import numpy as np
 import librosa
 
-# ==========================================
-# CONFIGURATION
-# ==========================================
-
 SAMPLE_RATE = 44100
-
 MIN_FREQUENCY = 70
 MAX_FREQUENCY = 700
-
 FRAME_LENGTH = 4096
 HOP_LENGTH = 512
 
-MIN_CONFIDENCE = 0.80
+MIN_RMS = 0.0005
+MIN_PERIODICITY = 0.60
+MAX_RELATIVE_DEVIATION = 0.06
 
 
-# ==========================================
-# PITCH DETECTION
-# ==========================================
+def calculate_rms(audio):
+    return float(np.sqrt(np.mean(np.square(audio, dtype=np.float64))))
+
+
+def calculate_periodicity(audio, frequency):
+    lag = int(round(SAMPLE_RATE / frequency))
+
+    if lag < 2 or lag >= len(audio) - 1:
+        return 0.0
+
+    first = audio[:-lag]
+    second = audio[lag:]
+
+    denominator = np.sqrt(
+        float(np.dot(first, first)) *
+        float(np.dot(second, second))
+    )
+
+    if denominator <= 1e-12:
+        return 0.0
+
+    return float(np.dot(first, second) / denominator)
+
 
 def detect_pitch(audio_data):
 
@@ -28,20 +44,21 @@ def detect_pitch(audio_data):
         dtype=np.float32
     ).flatten()
 
-    # Check audio length.
     if len(audio) < FRAME_LENGTH:
         return None
 
-    # Remove DC offset.
+    audio = audio[-FRAME_LENGTH:]
+
     audio = audio - np.mean(audio)
 
-    # Check loudness.
-    rms = float(np.sqrt(np.mean(audio ** 2)))
-
-    if rms < 0.0005:
+    if not np.all(np.isfinite(audio)):
         return None
 
-    # Detect pitch using YIN.
+    rms = calculate_rms(audio)
+
+    if rms < MIN_RMS:
+        return None
+
     try:
 
         frequencies = librosa.yin(
@@ -53,7 +70,6 @@ def detect_pitch(audio_data):
             hop_length=HOP_LENGTH
         )
 
-        # Remove invalid values.
         frequencies = frequencies[
             np.isfinite(frequencies)
         ]
@@ -66,21 +82,35 @@ def detect_pitch(audio_data):
         if len(frequencies) == 0:
             return None
 
-        # Calculate median frequency.
-        frequency = float(np.median(frequencies))
+        median_frequency = float(
+            np.median(frequencies)
+        )
 
-        # Calculate pitch stability.
-        deviations = np.abs(frequencies - frequency)
+        deviations = np.abs(
+            frequencies - median_frequency
+        )
 
         median_deviation = float(
             np.median(deviations)
         )
 
-        # Reject highly unstable frames.
-        if median_deviation > frequency * 0.08:
+        if median_frequency <= 0:
             return None
 
-        return frequency
+        if median_deviation > (
+            median_frequency * MAX_RELATIVE_DEVIATION
+        ):
+            return None
+
+        periodicity = calculate_periodicity(
+            audio,
+            median_frequency
+        )
+
+        if periodicity < MIN_PERIODICITY:
+            return None
+
+        return median_frequency
 
     except Exception as error:
 

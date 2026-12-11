@@ -1,9 +1,10 @@
 
+import threading
+from pathlib import Path
+
 import fluidsynth
 import sounddevice as sd
 import numpy as np
-from pathlib import Path
-import time
 
 
 class HarmoniumPlayer:
@@ -13,12 +14,16 @@ class HarmoniumPlayer:
         self.sample_rate = sample_rate
         self.current_note = None
 
-        # Find project root directory
+        self._lock = threading.RLock()
+        self._closed = False
+
         project_root = Path(__file__).resolve().parents[2]
 
-        # SoundFont location
         soundfont_path = (
-            project_root / "database" / "soundfonts" / "harmonium.sf2"
+            project_root /
+            "database" /
+            "soundfonts" /
+            "harmonium.sf2"
         )
 
         if not soundfont_path.exists():
@@ -26,7 +31,6 @@ class HarmoniumPlayer:
                 f"SoundFont not found: {soundfont_path}"
             )
 
-        # Initialize FluidSynth
         self.fs = fluidsynth.Synth(
             samplerate=self.sample_rate
         )
@@ -36,14 +40,18 @@ class HarmoniumPlayer:
         )
 
         if self.soundfont_id < 0:
-            raise RuntimeError("Could not load harmonium SoundFont")
+            self.fs.delete()
+            raise RuntimeError(
+                "Could not load harmonium SoundFont"
+            )
 
-        # Select harmonium instrument
         self.fs.program_select(
-            0, self.soundfont_id, 0, 0
+            0,
+            self.soundfont_id,
+            0,
+            0
         )
 
-        # Start audio output
         self.stream = sd.OutputStream(
             samplerate=self.sample_rate,
             channels=2,
@@ -56,51 +64,108 @@ class HarmoniumPlayer:
 
         print("Harmonium Player Initialized!")
 
-    def audio_callback(self, outdata, frames, time_info, status):
+    def audio_callback(
+        self,
+        outdata,
+        frames,
+        time_info,
+        status
+    ):
 
-        samples = self.fs.get_samples(frames)
+        try:
 
-        audio = np.asarray(samples, dtype=np.float32)
+            with self._lock:
 
-        audio = audio.reshape(-1, 2) / 32768.0
+                if self._closed:
+                    outdata.fill(0)
+                    return
 
-        outdata[:] = audio
+                samples = self.fs.get_samples(frames)
 
-    def play_note(self, midi_note, velocity=100):
+            audio = np.asarray(
+                samples,
+                dtype=np.float32
+            )
 
-        if self.current_note is not None:
-            self.fs.noteoff(0, self.current_note)
+            audio = audio.reshape(-1, 2)
 
-        self.current_note = int(midi_note)
+            outdata[:] = audio / 32768.0
 
-        self.fs.noteon(
-            0,
-            self.current_note,
-            int(velocity)
+        except Exception:
+            outdata.fill(0)
+
+    def play_note(self, midi_note, velocity=90):
+
+        midi_note = int(midi_note)
+
+        with self._lock:
+
+            if self._closed:
+                return
+
+            if self.current_note == midi_note:
+                return
+
+            if self.current_note is not None:
+
+                self.fs.noteoff(
+                    0,
+                    self.current_note
+                )
+
+            self.current_note = midi_note
+
+            self.fs.noteon(
+                0,
+                midi_note,
+                int(velocity)
+            )
+
+        print(
+            f"Playing MIDI Note: {midi_note}"
         )
-
-        print(f"Playing MIDI Note: {self.current_note}")
 
     def stop_note(self):
 
-        if self.current_note is not None:
+        with self._lock:
 
-            self.fs.noteoff(
-                0,
-                self.current_note
-            )
+            if self._closed:
+                return
 
-            self.current_note = None
+            if self.current_note is not None:
+
+                self.fs.noteoff(
+                    0,
+                    self.current_note
+                )
+
+                self.current_note = None
 
     def close(self):
 
-        self.stop_note()
+        with self._lock:
+
+            if self._closed:
+                return
+
+            if self.current_note is not None:
+
+                self.fs.noteoff(
+                    0,
+                    self.current_note
+                )
+
+                self.current_note = None
 
         if self.stream.active:
             self.stream.stop()
 
         self.stream.close()
 
-        self.fs.delete()
+        with self._lock:
+
+            self._closed = True
+
+            self.fs.delete()
 
         print("Harmonium Player Closed!")
