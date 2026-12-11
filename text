@@ -1,0 +1,6 @@
+git add .
+git commit -m "Add complete project gitignore"
+git push origin main
+ New-Item -ItemType File -Force database\singers\.gitkeep
+New-Item -ItemType File -Force recordings\.gitkeep
+New-Item -ItemType File -Force logs\.gitkeeps
