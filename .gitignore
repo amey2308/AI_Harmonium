@@ -1,8 +1,167 @@
+
+# ==========================================
+# MELODYMATE AI - GITIGNORE
+# ==========================================
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyd
+*.so
+*.egg
+*.egg-info/
+build/
+dist/
+wheels/
+pip-wheel-metadata/
+
+# ---------- Virtual Environments ----------
 venv/
 .venv/
-__pycache__/
-*.pyc
+env/
+ENV/
+.python-version
+
+# ---------- Python Testing ----------
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.hypothesis/
+
+# ---------- Jupyter ----------
+.ipynb_checkpoints/
+
+# ---------- Environment Variables / Secrets ----------
 .env
-recordings/
-logs/
+.env.*
+!.env.example
+secrets.json
+credentials.json
+*.pem
+*.key
+
+# ---------- IDE / Editors ----------
+.vscode/
+.idea/
+*.sublime-workspace
+*.sublime-project
+
+# ---------- Windows ----------
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# ---------- macOS / Linux ----------
+.DS_Store
+.AppleDouble
+.LSOverride
+.Trash-*
+.nfs*
+
+# ---------- Audio Recordings ----------
+recordings/*
+!recordings/.gitkeep
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.aac
+*.wma
+*.aiff
+*.mid
+*.midi
+
+# ---------- Generated Audio ----------
+generated_audio/
+output_audio/
+temp_audio/
+audio_cache/
+
+# ---------- SoundFonts ----------
 *.sf2
+*.sf3
+*.sfz
+
+# ---------- FluidSynth / Binary Libraries ----------
+*.dll
+*.lib
+*.so.*
+*.dylib
+*.exe
+
+# ---------- AI Models ----------
+*.keras
+*.h5
+*.hdf5
+*.pt
+*.pth
+*.onnx
+*.pb
+*.tflite
+*.safetensors
+*.ckpt
+*.model
+
+# ---------- Datasets ----------
+datasets/
+dataset/
+training_data/
+validation_data/
+test_data/
+
+# ---------- Database / User Data ----------
+database/singers/*
+!database/singers/.gitkeep
+*.db
+*.sqlite
+*.sqlite3
+
+# ---------- Melody History ----------
+melody_history.json
+melody_history_backup.json
+
+# ---------- Logs ----------
+logs/*
+!logs/.gitkeep
+*.log
+
+# ---------- Temporary Files ----------
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*.old
+
+# ---------- Cache ----------
+.cache/
+cache/
+temp/
+tmp/
+
+# ---------- Documentation Build ----------
+site/
+docs/_build/
+
+# ---------- Node.js (if used in future GUI) ----------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# ---------- Project-specific ----------
+*.prof
+*.profraw
+*.coverage
+.DS_Store
+
+# ==========================================
+# END OF GITIGNORE
+# ==========================================
